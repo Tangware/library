@@ -22,10 +22,13 @@ else if (kind !== "state" && kind !== "map") fail();
 const auth = { authorization: `Bearer ${requireToken()}` };
 const repo = repoName();
 const base = projectApi();
-const json = (r) => {
+const json = async (r) => {
   if (r.status === 401) { console.error("Your Tanġware login was refused. Run tangware login again."); process.exit(1); }
-  return r.json();
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { console.error(body.detail ?? `The studio answered ${r.status}.`); process.exit(1); }
+  return body;
 };
+const unreachable = () => { console.log(`the studio can't be reached at ${studio}`); };
 const printMap = (m) => {
   console.log(`${m.repo} at ${m.commit.slice(0, 7)}${m.built ? "" : " (not built yet: no parts or checks)"}. show.sh go <page> [--select <id>]:`);
   for (const p of m.pages) {
@@ -37,7 +40,7 @@ if (kind === "map") {
   fetch(`${base}/map${rest[0] ? `/${encodeURIComponent(rest[0])}` : ""}`, { headers: auth })
     .then(json)
     .then(printMap)
-    .catch(() => { console.log(`the studio is not running at ${studio}`); });
+    .catch(unreachable);
   return;
 }
 const request = action ? fetch(`${base}/drive`, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify(action) }) : fetch(`${base}/drive/state`, { headers: auth });
@@ -47,4 +50,4 @@ request
     if (!action) console.log(r.step ? `step ${r.step} of ${r.of}: ${r.title ?? r.caption ?? ""} (${r.page ?? ""})` : "no tour is showing");
     else console.log(r.pages ? `shown on ${r.pages} studio page${r.pages === 1 ? "" : "s"}` : `no studio page is open for ${repo} at ${studio}`);
   })
-  .catch(() => { console.log(`the studio is not running at ${studio}`); });
+  .catch(unreachable);

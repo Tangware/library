@@ -16,7 +16,7 @@ const token = () => {
 const requireToken = () => {
   const found = token();
   if (found) return found;
-  console.error("You are not logged in to Tanġware. Run tangware login.");
+  console.error("This machine is not signed in to Tanġware, so nothing reaches the studio. Run tangware login, then try again.");
   process.exit(1);
 };
 const gitAsk = (args, fallback) => {
