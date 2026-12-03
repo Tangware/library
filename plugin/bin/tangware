@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// tangware login: signs this machine in through the browser. tangware link: makes the design this
-// folder is in, or the one design inside it, a project. tangware build: starts a build
-// and waits for its result, at the customer's cost. tangware status: prints the last result, free.
+// tangware login: signs this machine in with a code entered in the browser where the person uses the studio.
+// tangware link: makes the design this folder is in, or every design in the repo outside one, a project.
+// tangware build: starts a build and waits for its result, at the customer's cost. tangware status: prints the last result, free.
 const { execFileSync } = require("node:child_process");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const { dirname } = require("node:path");
-const { studio, tokenFile, requireToken, path, repo, remote, projectApi } = require("../scripts/studio.js");
+const { studio, tokenFile, fail, requireToken, call, refused, answer, path, repo, remote, projectApi } = require("../scripts/studio.js");
 
 const POLL_MS = 3000;
 const OUTPUTS = ["checks", "shots", "stress", "stills", "explode", "step", "prints"];
@@ -17,38 +17,22 @@ const run = (cmd, args) => {
     return "";
   }
 };
-const open = (url) => {
-  console.log(`Opening ${url}`);
-  run(process.platform === "darwin" ? "open" : "xdg-open", [url]);
-};
-const post = async (path, value, token) => {
-  const response = await fetch(`${studio}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(value),
-  });
-  return { status: response.status, body: await response.json() };
-};
-const fail = (message) => {
-  console.error(message);
-  process.exit(1);
-};
+const page = (url) => new URL(url, studio).href;
 
 async function login() {
-  const { code, secret, url } = (await post("/auth/cli/start", {})).body;
-  const page = new URL(url, studio).href;
-  console.log(`Confirm the code ${code} at ${page}, in the browser where you use the studio.`);
-  console.log("It opens in your default browser now; for another browser or profile, open the link there instead.");
-  open(page);
+  const { code, secret, url } = await answer(`${studio}/auth/cli/start`, { method: "POST", value: {} });
+  console.log(`Your one-time code: ${code}`);
+  console.log(`Open ${page(url)} in the browser where you use the studio, and enter the code there.`);
   for (;;) {
     await sleep(POLL_MS);
-    const { status, body } = await post("/auth/cli/poll", { secret }).catch(() => ({ status: 0 }));
-    if (status === 200) {
+    const got = await call(`${studio}/auth/cli/poll`, { method: "POST", value: { secret } });
+    if (got.status === 200) {
       mkdirSync(dirname(tokenFile), { recursive: true });
-      writeFileSync(tokenFile, body.token, { mode: 0o600 });
+      writeFileSync(tokenFile, got.body.token, { mode: 0o600 });
       return console.log("Signed in to Tanġware.");
     }
-    if (status === 410) fail("The code expired. Run tangware login again.");
+    if (got.status === 410) fail("The code expired. Run tangware login again.");
+    if (got.status !== 202 && got.status !== 429) refused(got);
   }
 }
 
@@ -59,20 +43,14 @@ async function link() {
   const { owner, repo } = found;
   const ids = run("gh", ["api", `repos/${owner}/${repo}`, "--jq", "[.id, .owner.id] | @tsv"]).split("\t");
   const ask = { repo, path: path(), owner, id: Number(ids[0]) || undefined, ownerId: Number(ids[1]) || undefined };
-  let opened = false;
+  let told = false;
   for (;;) {
-    const { status, body } = await post("/api/projects", ask, token).catch(() => ({ status: 0 }));
-    if (status === 0) {
-      await sleep(POLL_MS);
-      continue;
-    }
-    if (status === 200) return open(new URL(body.url, studio).href);
-    if (status === 401) fail("Your Tanġware login was refused. Run tangware login again.");
-    if (status !== 409) fail(body.detail);
-    if (!opened) {
-      console.log(`${body.detail} Waiting for you to allow it on GitHub…`);
-      open(new URL(body.install, studio).href);
-      opened = true;
+    const got = await call(`${studio}/api/projects`, { method: "POST", value: ask, token });
+    if (got.status === 200) return console.log(`Linked. Open ${page(got.body.url)} in the browser where you use the studio.`);
+    if (got.status !== 409) refused(got);
+    if (!told) {
+      console.log(`${got.body.detail} Allow it on GitHub at ${page(got.body.install)}. Waiting for you…`);
+      told = true;
     }
     await sleep(POLL_MS);
   }
@@ -98,19 +76,13 @@ const options = (usage, withOutput) => {
   return { commit, output, json };
 };
 
-const ask = async (method, path) => {
-  const response = await fetch(`${projectApi()}${path}`, { method, headers: { authorization: `Bearer ${requireToken()}` } });
-  const body = await response.json().catch(() => ({}));
-  if (response.status === 401) fail("Your Tanġware login was refused. Run tangware login again.");
-  if (response.status !== 200) fail(body.detail ?? `The studio answered ${response.status}.`);
-  return body;
-};
+const ask = (method, path) => answer(`${projectApi()}${path}`, { method, token: requireToken() });
 
 const report = (body, json) => {
   if (json) console.log(JSON.stringify(body, null, 2));
   else if (body.status === "none") console.log(`${repo()} at ${body.commit.sha.slice(0, 7)} has not been built.`);
   else console.log(body.text);
-  if (body.status === "failed") process.exit(1);
+  if (body.status === "failed" || body.status === "refused") process.exit(1);
 };
 
 async function build() {
