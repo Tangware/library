@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// tangware login: signs this machine in through the browser. tangware link: makes this folder of
-// its repo a project, the repo's root or a design folder inside it. tangware build: starts a build
+// tangware login: signs this machine in through the browser. tangware link: makes the design this
+// folder is in, or the one design inside it, a project. tangware build: starts a build
 // and waits for its result, at the customer's cost. tangware status: prints the last result, free.
 const { execFileSync } = require("node:child_process");
 const { mkdirSync, writeFileSync } = require("node:fs");
@@ -36,8 +36,10 @@ const fail = (message) => {
 
 async function login() {
   const { code, secret, url } = (await post("/auth/cli/start", {})).body;
-  console.log(`Confirm the code ${code} in your browser.`);
-  open(new URL(url, studio).href);
+  const page = new URL(url, studio).href;
+  console.log(`Confirm the code ${code} at ${page}, in the browser where you use the studio.`);
+  console.log("It opens in your default browser now; for another browser or profile, open the link there instead.");
+  open(page);
   for (;;) {
     await sleep(POLL_MS);
     const { status, body } = await post("/auth/cli/poll", { secret }).catch(() => ({ status: 0 }));
