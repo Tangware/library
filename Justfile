@@ -38,6 +38,9 @@ lint-plugin:
     claude plugin validate .
     claude plugin validate plugin
 
+test-plugin:
+    node --test plugin/tests/
+
 # ── PRs: draft while iterating, `just land` to finish ───────────────────────────
 # Every PR is born a draft. A push to it gets almost nothing from `.githooks/pre-push`: each
 # commit was already checked by `.githooks/pre-commit` (static analysis, scoped to what that commit touched), and pre-push's
