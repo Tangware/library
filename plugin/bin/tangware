@@ -5,7 +5,7 @@
 const { execFileSync } = require("node:child_process");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const { dirname } = require("node:path");
-const { studio, tokenFile, fail, requireToken, call, refused, answer, path, repo, remote, projectApi } = require("../scripts/studio.js");
+const { studio, api, tokenFile, fail, requireToken, call, refused, answer, path, repo, remote, projectApi } = require("../scripts/studio.js");
 
 const POLL_MS = 3000;
 const OUTPUTS = ["checks", "shots", "stress", "stills", "explode", "step", "prints"];
@@ -20,12 +20,12 @@ const run = (cmd, args) => {
 const page = (url) => new URL(url, studio).href;
 
 async function login() {
-  const { code, secret, url } = await answer(`${studio}/auth/cli/start`, { method: "POST", value: {} });
+  const { code, secret, url } = await answer(`${api}/auth/cli/start`, { method: "POST", value: {} });
   console.log(`Your one-time code: ${code}`);
   console.log(`Open ${page(url)} in the browser where you use the studio, and enter the code there.`);
   for (;;) {
     await sleep(POLL_MS);
-    const got = await call(`${studio}/auth/cli/poll`, { method: "POST", value: { secret } });
+    const got = await call(`${api}/auth/cli/poll`, { method: "POST", value: { secret } });
     if (got.status === 200) {
       mkdirSync(dirname(tokenFile), { recursive: true });
       writeFileSync(tokenFile, got.body.token, { mode: 0o600 });
@@ -45,7 +45,7 @@ async function link() {
   const ask = { repo, path: path(), owner, id: Number(ids[0]) || undefined, ownerId: Number(ids[1]) || undefined };
   let told = false;
   for (;;) {
-    const got = await call(`${studio}/api/projects`, { method: "POST", value: ask, token });
+    const got = await call(`${api}/projects`, { method: "POST", value: ask, token });
     if (got.status === 200) return console.log(`Linked. Open ${page(got.body.url)} in the browser where you use the studio.`);
     if (got.status !== 409) refused(got);
     if (!told) {
