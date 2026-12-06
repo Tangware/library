@@ -75,6 +75,7 @@ test("tangware link run deep inside a design links the design's folder", async (
   server.close();
   assert.equal(code, 0);
   assert.equal(server.asked[0].body.path, "hardware");
+  assert.equal(server.asked[0].url, "/api/studio/projects");
 });
 
 test("tangware status exits non-zero with one line when the studio refuses with 429", async () => {

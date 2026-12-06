@@ -1,10 +1,11 @@
-// The studio's address, this machine's login and this folder's project name in the studio, for bin/tangware, bin/show.sh and the SessionStart hook.
+// The studio's page and API addresses, this machine's login and this folder's project name in the studio, for bin/tangware, bin/show.sh and the SessionStart hook.
 const { execSync } = require("node:child_process");
 const { existsSync, readFileSync } = require("node:fs");
 const { homedir } = require("node:os");
 const { join } = require("node:path");
 
 const studio = process.env.STUDIO_URL ?? "https://tangware.com/studio";
+const api = `${new URL(studio).origin}/api/studio`;
 const tokenFile = join(homedir(), ".config/tangware/token");
 const fail = (message) => {
   console.error(message);
@@ -64,6 +65,6 @@ const repo = () => {
   return found ? [found.owner, found.repo, path()].filter(Boolean).join("/") : "";
 };
 // The project's address in the studio's API, where "~" stands for each "/" of its name.
-const projectApi = () => `${studio}/api/repos/${repo().replaceAll("/", "~")}`;
+const projectApi = () => `${api}/repos/${repo().replaceAll("/", "~")}`;
 
-module.exports = { studio, tokenFile, fail, token, requireToken, call, refused, answer, repo, path, remote, projectApi };
+module.exports = { studio, api, tokenFile, fail, token, requireToken, call, refused, answer, repo, path, remote, projectApi };
